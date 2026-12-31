@@ -9,7 +9,20 @@ using System.Windows.Forms;
 class Layer : NativeWindow, IDisposable
 {
     Surface s;
-    public Layer(bool clickable) => CreateHandle(new CreateParams { Caption = "Cat Cursor layer", Style = unchecked((int)0x80000000), ExStyle = 0x80000 | 0x8 | 0x80 | 0x08000000 | (clickable ? 0 : 0x20) });
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+
+    public Layer(bool clickable)
+    {
+        CreateHandle(new CreateParams { Caption = "Cat Cursor layer", Style = unchecked((int)0x80000000), ExStyle = 0x80000 | 0x8 | 0x80 | 0x08000000 | (clickable ? 0 : 0x20) });
+        // Older builds can replace the window with a black rectangle.
+        const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
+        if (Environment.OSVersion.Version.Build >= 19041 &&
+            Environment.GetEnvironmentVariable("CATCURSOR_CAPTURE") != "1" &&
+            !SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE))
+            System.Diagnostics.Trace.WriteLine("Capture exclusion failed: " +
+                System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+    }
     public Surface Canvas(int w, int h) { if (s == null || s.w != w || s.h != h) { s?.Dispose(); s = new Surface(w, h); } return s; }
     public void Present(int x, int y, double alpha)
     {
