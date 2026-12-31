@@ -12,14 +12,19 @@ class Layer : NativeWindow, IDisposable
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
     static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
 
-    public Layer(bool clickable)
+    public Layer(bool clickable, bool block)
     {
         CreateHandle(new CreateParams { Caption = "Cat Cursor layer", Style = unchecked((int)0x80000000), ExStyle = 0x80000 | 0x8 | 0x80 | 0x08000000 | (clickable ? 0 : 0x20) });
-        // Older builds can replace the window with a black rectangle.
+        ApplyPrivacy(block);
+    }
+    bool excluded;
+    public void ApplyPrivacy(bool block)
+    {
+        if (excluded == block || Environment.OSVersion.Version.Build < 19041) return;
         const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
-        if (Environment.OSVersion.Version.Build >= 19041 &&
-            Environment.GetEnvironmentVariable("CATCURSOR_CAPTURE") != "1" &&
-            !SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE))
+        if (SetWindowDisplayAffinity(Handle, block ? WDA_EXCLUDEFROMCAPTURE : 0u))
+            excluded = block;
+        else
             System.Diagnostics.Trace.WriteLine("Capture exclusion failed: " +
                 System.Runtime.InteropServices.Marshal.GetLastWin32Error());
     }
@@ -81,14 +86,14 @@ sealed class Overlay
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
     public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
-    public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(); });
+    public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(model.set.blockCapture); });
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
 
     void Loop()
     {
         Native.timeBeginPeriod(1);
-        using (var win = new Layer(false)) using (var ears = new Ears())
+        using (var win = new Layer(false, model.set.blockCapture)) using (var ears = new Ears())
         {
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
@@ -99,6 +104,8 @@ sealed class Overlay
             {
                 while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
                 while (todo.TryDequeue(out var job)) job();
+                win.ApplyPrivacy(model.set.blockCapture);
+                yarn.ApplyPrivacy(model.set.blockCapture);
                 double now = clock.Elapsed.TotalSeconds, dt = Math.Max(0.001, Math.Min(0.05, now - before)); before = now; slow += dt; raise += dt;
                 if (Native.GetCursorPos(out var spot)) at = spot;       // refused on the permission screen: stay where we were
                 var ci = new Native.CURSORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.CURSORINFO)) }; bool known = Native.GetCursorInfo(ref ci);
@@ -166,7 +173,7 @@ sealed class Yarn
 {
     sealed class Ball : Layer
     {
-        public Action grab, away; public Ball() : base(true) { }
+        public Action grab, away; public Ball(bool block) : base(true, block) { }
         protected override void WndProc(ref Message m) { if (m.Msg == 0x201) grab(); else if (m.Msg == 0x204) { away(); return; } base.WndProc(ref m); }
     }
     Ball win; double x, y, vx, vy, spin, lx, ly, S = 1; bool grabbed, gone, red;
@@ -174,10 +181,11 @@ sealed class Yarn
     public bool Present => win != null;
     public bool Moving => win != null && (grabbed || M.hypot(vx, vy) > 3);
 
-    public void Toss()
+    public void ApplyPrivacy(bool block) => win?.ApplyPrivacy(block);
+    public void Toss(bool block)
     {
         Native.GetCursorPos(out var p); S = Native.Scale(p); gone = false;
-        if (win == null) win = new Ball { grab = () => { grabbed = true; vx = vy = 0; }, away = () => gone = true };
+        if (win == null) win = new Ball(block) { grab = () => { grabbed = true; vx = vy = 0; }, away = () => gone = true };
         x = lx = p.x; y = ly = p.y; vx = M.random(380, 620) * (M.random(0, 1) < 0.5 ? 1 : -1) * S; vy = M.random(-300, 300) * S;
         Paint(); win.Show(true); win.Raise();
     }

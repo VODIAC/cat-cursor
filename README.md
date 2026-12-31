@@ -2,7 +2,7 @@
 
 本 fork 在 Windows 10 2004 及以上版本默认对猫咪浮窗启用 WDA_EXCLUDEFROMCAPTURE。设置窗口和托盘菜单不受保护。旧系统或调用失败时仍正常显示，猫咪可能被捕获。会议前请通过另一台设备检查共享效果。
 
-在 Windows 上使用 .NET SDK 和 .NET Framework 4.8 开发包运行 `dotnet build windows -c Release`。退出已有实例后运行生成的 Cat Cursor.exe。需要录到猫咪时，在 PowerShell 设置 `$env:CATCURSOR_CAPTURE="1"` 再从该终端启动程序。
+在 Windows 上使用 .NET SDK 和 .NET Framework 4.8 开发包运行 `dotnet build windows -c Release`。退出已有实例后运行生成的 Cat Cursor.exe。右键托盘图标，在「音效」上方切换「阻止被录屏/会议共享录入」。默认勾选，自动保存。开启时猫咪和毛线球从兼容的捕获中排除，猫咪音效在本机也会静音。取消勾选恢复正常显示和原有音效偏好。
 
 本机 Windows build 26300 的 BitBlt + CAPTUREBLT 测试使用实际 Layer 窗口绘制色块，关闭、开启、关闭排除时分别捕获到、未捕获到、捕获到。未验证具体会议客户端。下方下载链接均为上游原版。
 

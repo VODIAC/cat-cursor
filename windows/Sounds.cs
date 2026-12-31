@@ -54,7 +54,7 @@ static class Sounds
             }
         }
     }
-    public static void Play(Act a, Animal animal, double volume)
+    public static void Play(Act a, Animal animal, double volume, Settings settings)
     {
         var n = Name(a, animal); if (n == null) return;
         lock (began)    // holding a volume key must not stutter
@@ -63,9 +63,9 @@ static class Sounds
             if (playing >= 6) return;
             began[n] = DateTime.UtcNow; playing++;
         }
-        ThreadPool.QueueUserWorkItem(_ => { try { Out(n, volume); } finally { lock (began) playing--; } });      // waking the speakers must never stall the cat
+        ThreadPool.QueueUserWorkItem(_ => { try { Out(n, volume, settings); } finally { lock (began) playing--; } });      // waking the speakers must never stall the cat
     }
-    static bool Out(string n, double volume)
+    static bool Out(string n, double volume, Settings settings)
     {
         var w = Load(n); var f = w.f; var s = Array.ConvertAll(w.samples, x => (short)(x * volume));
         if (waveOutOpen(out var h, -1, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0) return false;      // no speakers
@@ -73,9 +73,9 @@ static class Sounds
         try
         {
             Marshal.StructureToPtr(new Header { data = pin.AddrOfPinnedObject(), length = (uint)s.Length * 2 }, hdr, false);
-            if (waveOutPrepareHeader(h, hdr, size) != 0 || waveOutWrite(h, hdr, size) != 0) return false;
+            if (waveOutPrepareHeader(h, hdr, size) != 0 || settings.blockCapture || waveOutWrite(h, hdr, size) != 0) return false;
             var end = DateTime.UtcNow.AddSeconds((double)s.Length / f.channels / f.rate + 2);
-            while ((((Header)Marshal.PtrToStructure(hdr, typeof(Header))).flags & 1) == 0 && DateTime.UtcNow < end) Thread.Sleep(15);
+            while (!settings.blockCapture && (((Header)Marshal.PtrToStructure(hdr, typeof(Header))).flags & 1) == 0 && DateTime.UtcNow < end) Thread.Sleep(15);
             return true;
         }
         finally { waveOutReset(h); waveOutUnprepareHeader(h, hdr, size); waveOutClose(h); pin.Free(); Marshal.FreeHGlobal(hdr); }
