@@ -1,4 +1,4 @@
-# Windows分支｜独立开关各项音效，录屏和屏幕共享时隐藏宠物
+# 分支｜独立开关各项音效，录屏和屏幕共享时隐藏宠物
 
 **[⬇️ 下载分支](https://github.com/VODIAC/cat-cursor/releases/download/v1.4-beta/Cat.Cursor.exe)** · 双击运行。
 
