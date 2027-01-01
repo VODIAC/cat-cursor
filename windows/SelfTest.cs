@@ -69,6 +69,26 @@ static class SelfTest
         var broken = Sounds.Broken(); Check("every sound is there", broken.Length == 0, string.Join(" ", broken));
         f = Fresh(); Go(0.6, f, (t, i) => At(900, 500)); Go(1.5, f, (t, i) => At(900, 500)); Check("turns back to face you", M.abs(M.wrapAngle(f.anim.heading + 0.8f)) < 0.1f, f.anim.heading);
         var js = new System.Web.Script.Serialization.JavaScriptSerializer(); int lost = 0;
+        var prefs = js.Deserialize<Settings>("{\"blockCapture\":true}");
+        var actions = new[] { Act.leftPaw, Act.rightPaw, Act.bothPaws, Act.roll, Act.meow, Act.purr, Act.fall };
+        Check("old preferences enable every action", actions.All(prefs.Audible));
+        prefs.taps = false;
+        Check("paw group only", actions.Where(prefs.Audible).SequenceEqual(actions.Skip(3)));
+        prefs.scroll = false;
+        Check("scroll independent of shake", !prefs.Audible(Act.roll) && prefs.Audible(Act.purr));
+        prefs.voices = false;
+        prefs.privateOutput = "missing";
+        prefs = js.Deserialize<Settings>(js.Serialize(prefs));
+        Check("preferences persist", prefs.privateOutput == "missing" && actions.Where(prefs.Audible).SequenceEqual(actions.Skip(5)));
+        prefs.gentleShake = false;
+        Check("hard shake independent", actions.Where(prefs.Audible).SequenceEqual(new[] { Act.fall }));
+        prefs.hardShake = false;
+        Check("all disabled", !actions.Any(prefs.Audible));
+        prefs.sounds = false; prefs.taps = true;
+        Check("master switch", !prefs.Audible(Act.leftPaw));
+        Check("no fallback for missing private output", Outputs.Resolve("missing") < 0 && Outputs.Resolve("") < 0);
+        foreach (var device in Outputs.List())
+            if (device.index == Outputs.Default) Check("reject shared default", Outputs.Resolve(device.id) < 0);
         for (int i = 0; i < 200; i++) { var r = Style.Surprise(); if (Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(r.ToJson()))).Key != r.Key) lost++; } Check("styles survive saving", lost == 0, lost);
         var mac = Style.FromJson(js.Deserialize<Dictionary<string, object>>("{\"id\":\"X\",\"name\":\"From a Mac\",\"animal\":\"fox\",\"pattern\":2,\"accessory\":\"bow\",\"fluff\":2.4000000953674316,\"nose\":true,\"emoji\":\"\U0001F438\"}")); Check("opens a style made on a Mac", mac.animal == Animal.fox && mac.pattern == Pattern.tuxedo && mac.accessory == Accessory.bow && mac.nose);
         var a1 = new Model(); a1.set.sounds = false; a1.set.soundVolume = 0.3; a1.Select("marmalade"); a1.Edit(x => x.fur = "3366FF"); a1.Edit(x => x.name = "Blue"); Check("editing a built-in makes one copy", a1.custom.Count == 1 && a1.Current.name == "Blue" && Style.Builtins[1].fur == "F08C2E");

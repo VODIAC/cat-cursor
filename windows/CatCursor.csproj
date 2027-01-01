@@ -14,7 +14,7 @@
     <Prefer32Bit>false</Prefer32Bit>
     <DebugType>none</DebugType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon Condition="Exists('cat.ico')">cat.ico</ApplicationIcon>
+    <ApplicationIcon>cat.ico</ApplicationIcon>
     <Version>1.4.0</Version>
     <Product>Cat Cursor</Product>
     <AssemblyTitle>Cat Cursor</AssemblyTitle>

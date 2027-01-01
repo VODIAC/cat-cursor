@@ -24,6 +24,22 @@ sealed class Settings
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
     public volatile bool blockCapture = true;
+    public volatile string privateOutput = "";
+    public volatile bool taps = true, scroll = true, voices = true, gentleShake = true, hardShake = true;
+
+    public bool Audible(Act action)
+    {
+        if (!sounds) return false;
+        switch (action)
+        {
+            case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: return taps;
+            case Act.roll: return scroll;
+            case Act.meow: return voices;
+            case Act.purr: return gentleShake;
+            case Act.fall: return hardShake;
+            default: return false;
+        }
+    }
     public double size = 72, opacity = 1, soundVolume = 0.5;
 }
 
@@ -79,7 +95,7 @@ sealed class Model
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
-    public void Sound(Act a) { if (set.sounds && !set.blockCapture) Sounds.Play(a, now.animal, set.soundVolume, set); }
+    public void Sound(Act a) { if (set.Audible(a)) Sounds.Play(a, now.animal, set.soundVolume, set); }
 
     public void SaveSoon() { if (saving == null) saving = new Timer(_ => Save()); saving.Change(400, Timeout.Infinite); }
     public void Save()

@@ -89,6 +89,12 @@ sealed class Tray : NativeWindow, IDisposable
         model = m; overlay = o; app = a; CreateHandle(new CreateParams());
         Native.RegisterHotKey(Handle, 1, 0x4000 | 1 | 2 | 4, 'C');       // Ctrl + Alt + Shift + C
         icon = new NotifyIcon { Text = "Cat Cursor", ContextMenuStrip = new ContextMenuStrip { ImageScalingSize = new Size(28, 28) } };
+        bool sticky = false;
+        icon.ContextMenuStrip.ItemClicked += (sender, args) => sticky = args.ClickedItem is StickyItem;
+        icon.ContextMenuStrip.Closing += (sender, args) => {
+            if (args.CloseReason == ToolStripDropDownCloseReason.ItemClicked && sticky) args.Cancel = true;
+            sticky = false;
+        };
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenStudio(); };
         icon.ContextMenuStrip.Opening += (s, e) => { Fill(icon.ContextMenuStrip.Items); e.Cancel = false; };
         Fill(icon.ContextMenuStrip.Items); Draw(); icon.Visible = true; model.Changed += Draw;
@@ -101,6 +107,12 @@ sealed class Tray : NativeWindow, IDisposable
         var s = model.Current; if (drawn == s.Key) return; drawn = s.Key;
         using (var b = Still.Head(s, Math.Max(16, SystemInformation.SmallIconSize.Width))) { var h = b.GetHicon(); icon.Icon = Icon.FromHandle(h); if (handle != IntPtr.Zero) Native.DestroyIcon(handle); handle = h; }
     }
+    sealed class StickyItem : ToolStripMenuItem
+    {
+        public StickyItem(string text) : base(text) { }
+        protected override bool DismissWhenClicked => false;
+    }
+
     void Fill(ToolStripItemCollection l)
     {
         void Add(string t, Action a, bool on = false, string keys = null, bool ok = true) => l.Add(new ToolStripMenuItem(t, null, (s, e) => a()) { Checked = on, ShortcutKeyDisplayString = keys, Enabled = ok });
@@ -110,11 +122,67 @@ sealed class Tray : NativeWindow, IDisposable
         foreach (var s in model.All) { string id = s.id; styles.DropDownItems.Add(new ToolStripMenuItem(s.Title.Replace("&", "&&"), Studio.ThumbPicture(s, 56), (o, e) => model.Select(id)) { Checked = id == model.Current.id }); }
         l.Add(styles);
         Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled);
-        Add("阻止被录屏/会议共享录入", () => {
-            model.set.blockCapture = !model.set.blockCapture;
-            model.Save();
-        }, model.set.blockCapture);
-        Add(Lang.L("menu.sounds"), () => { model.set.sounds = !model.set.sounds; model.SaveSoon(); model.Sound(Act.meow); }, model.set.sounds && !model.set.blockCapture, ok: !model.set.blockCapture); l.Add(new ToolStripSeparator());
+        var c = model.set;
+        void Toggle(ToolStripItemCollection items, string text, Func<bool> read, Action<bool> write)
+        {
+            var item = new StickyItem(text) { Checked = read() };
+            item.Click += (sender, args) => {
+                write(!read());
+                item.Checked = read();
+                model.Save();
+            };
+            items.Add(item);
+        }
+        Toggle(l, "阻止被录屏/会议共享录入", () => c.blockCapture, v => c.blockCapture = v);
+        var output = new ToolStripMenuItem();
+        l.Add(output);
+        void KeepOpen(ToolStripMenuItem parent)
+        {
+            parent.DropDown.Closing += (sender, args) => {
+                if (args.CloseReason == ToolStripDropDownCloseReason.ItemClicked) args.Cancel = true;
+            };
+        }
+        KeepOpen(output);
+        void RefreshOutput()
+        {
+            var selected = Outputs.Resolve(c.privateOutput);
+            output.Text = "私听输出 · " + (selected >= 0 ? Outputs.List().FirstOrDefault(d => d.id == c.privateOutput).name :
+                string.IsNullOrEmpty(c.privateOutput) ? "请选择耳机" : "不可用，已暂停私听");
+            foreach (ToolStripMenuItem item in output.DropDownItems)
+                item.Checked = item.Enabled && (string)item.Tag == c.privateOutput;
+        }
+        void Devices()
+        {
+            output.DropDownItems.Clear();
+            int main = Outputs.Default;
+            foreach (var d in Outputs.List())
+            {
+                var item = new StickyItem(d.name.Replace("&", "&&") + (d.index == main ? "（默认）" : ""))
+                    { Enabled = main >= 0 && d.index != main, Tag = d.id };
+                item.Click += (sender, args) => {
+                    c.privateOutput = d.id;
+                    model.Save();
+                    RefreshOutput();
+                    if (c.blockCapture) model.Sound(Act.leftPaw);
+                };
+                output.DropDownItems.Add(item);
+            }
+            output.DropDownItems.Add(new ToolStripMenuItem("请勿共享此设备，建议使用耳机") { Enabled = false });
+            RefreshOutput();
+        }
+        Devices();
+        output.DropDownOpening += (sender, args) => Devices();
+        Toggle(l, Lang.L("menu.sounds"), () => c.sounds, v => c.sounds = v);
+        var effects = new ToolStripMenuItem("动作音效");
+        KeepOpen(effects);
+        l.Add(effects);
+        var list = effects.DropDownItems;
+        Toggle(list, "点击 · 爪子敲击", () => c.taps, v => c.taps = v);
+        Toggle(list, "滚轮 · 呼噜声", () => c.scroll, v => c.scroll = v);
+        Toggle(list, "增减音量 · 喵喵声", () => c.voices, v => c.voices = v);
+        Toggle(list, "轻摇 · 呼噜声", () => c.gentleShake, v => c.gentleShake = v);
+        Toggle(list, "猛摇 · 跌倒声", () => c.hardShake, v => c.hardShake = v);
+        l.Add(new ToolStripSeparator());
         Add(Lang.L("menu.customize"), OpenStudio); Add(Lang.L("menu.quit"), app.Shutdown);
     }
     public void OpenStudio()
