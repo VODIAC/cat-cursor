@@ -1,14 +1,13 @@
-## Windows 实验版 · 在兼容的截图和录屏中隐藏猫咪
+# Cat Cursor Windows 版｜独立开关各项音效，录屏和屏幕共享时隐藏宠物
 
-本 fork 在 Windows 10 2004 及以上版本默认对猫咪浮窗启用 WDA_EXCLUDEFROMCAPTURE。设置窗口和托盘菜单不受保护。旧系统或调用失败时仍正常显示，猫咪可能被捕获。会议前请通过另一台设备检查共享效果。
+**[下载 Windows 版](https://github.com/VODIAC/cat-cursor/releases)** · 在发布页的「Assets」下下载 `Cat.Cursor.exe`，双击运行。
 
-[下载本 Fork 的 Windows 单文件 EXE](https://github.com/VODIAC/cat-cursor/raw/refs/heads/main/dist/Cat%20Cursor.exe)。退出旧实例后运行。也可使用 .NET SDK 和 .NET Framework 4.8 开发包运行 `dotnet build windows -c Release`。项目必须包含 windows/cat.ico。
+右键点击任务栏右下角的宠物图标，即可调整以下设置。
 
-- 右键托盘图标，默认勾选「录屏和会议共享时隐藏宠物（仅画面）」。猫咪和毛线球从兼容的画面捕获中排除。音效始终跟随系统默认输出，录屏和会议共享系统声音时也可能录到。
-- 只想听到爪子敲击声时，打开「音效」，在「动作音效」里只保留「点击 · 爪子敲击」。切换画面隐藏不会改变这些设置。
-- 「音效」是总开关。「动作音效」可单独开关点击、滚轮、音量、轻摇和猛摇，默认全部打开。音量变化播放当前宠物的叫声。可连续勾选，点菜单外关闭。
+- **动作音效**　将鼠标移到「动作音效」，可分别开关点击、滚轮、调节音量、轻摇和猛摇的声音。默认全部开启。「音效」是总开关。
+- **录屏和屏幕共享**　默认勾选「录屏和会议共享时隐藏宠物（仅画面）」。你仍能看到宠物和毛线球，支持此功能的录屏和共享画面中看不到它们。共享系统声音时，音效仍可能被录入。
 
-本机 Windows build 26300 的 BitBlt + CAPTUREBLT 测试使用实际 Layer 窗口绘制色块，关闭、开启、关闭排除时分别捕获到、未捕获到、捕获到。未验证具体会议客户端。下方下载链接均为上游原版。
+设置会自动保存。你可以连续勾选多项，点击菜单外的空白处即可关闭菜单。
 
 ---
 
@@ -20,7 +19,7 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 **[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
 
-**[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+**[Download for Windows](https://github.com/VODIAC/cat-cursor/releases)** · Windows 10 or 11
 
 [Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
 
@@ -32,10 +31,9 @@ Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fo
 
 ## Install on Windows
 
-1. Download the zip, right-click it and choose **Extract All**.
-2. Open **Cat Cursor.exe**. Windows shows a blue warning, because the app isn't signed (that needs a paid certificate). Click **More info > Run anyway**.
+Under **Assets**, download and run **Cat.Cursor.exe**.
 
-There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
+The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
 
 ## Turning it off
 
