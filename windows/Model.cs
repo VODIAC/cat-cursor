@@ -24,7 +24,6 @@ sealed class Settings
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
     public volatile bool blockCapture = true;
-    public volatile string privateOutput = "";
     public volatile bool taps = true, scroll = true, voices = true, gentleShake = true, hardShake = true;
 
     public bool Audible(Act action)

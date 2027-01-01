@@ -58,31 +58,25 @@ static class Sounds
     public static void Play(Act a, Animal animal, double volume, Settings settings)
     {
         var n = Name(a, animal); if (n == null) return;
-        bool hidden = settings.blockCapture;
-        string output = settings.privateOutput;
         lock (began)    // holding a volume key must not stutter
         {
             if (!n.StartsWith("tap") && began.TryGetValue(a.ToString(), out var t) && (DateTime.UtcNow - t).TotalSeconds < 0.45) return;
             if (playing >= 6) return;
             began[a.ToString()] = DateTime.UtcNow; playing++;
         }
-        ThreadPool.QueueUserWorkItem(_ => { try { Out(n, volume, settings, a, hidden, output); } finally { lock (began) playing--; } });      // waking the speakers must never stall the cat
+        ThreadPool.QueueUserWorkItem(_ => { try { Out(n, volume, settings, a); } finally { lock (began) playing--; } });      // waking the speakers must never stall the cat
     }
-    static bool Out(string n, double volume, Settings settings, Act action, bool hidden, string output)
+    static bool Out(string n, double volume, Settings settings, Act action)
     {
-        int device = hidden ? Outputs.Resolve(output) : -1;
-        if (hidden && device < 0) return false;
-        bool Current() => settings.Audible(action) && settings.blockCapture == hidden &&
-            (!hidden || (output == settings.privateOutput && Outputs.Matches(device, output)));
         var w = Load(n); var f = w.f; var s = Array.ConvertAll(w.samples, x => (short)(x * volume));
-        if (waveOutOpen(out var h, device, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0) return false;      // no speakers
+        if (waveOutOpen(out var h, -1, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0) return false;      // no speakers
         var pin = GCHandle.Alloc(s, GCHandleType.Pinned); int size = Marshal.SizeOf(typeof(Header)); var hdr = Marshal.AllocHGlobal(size);
         try
         {
             Marshal.StructureToPtr(new Header { data = pin.AddrOfPinnedObject(), length = (uint)s.Length * 2 }, hdr, false);
-            if (waveOutPrepareHeader(h, hdr, size) != 0 || !Current() || waveOutWrite(h, hdr, size) != 0) return false;
+            if (waveOutPrepareHeader(h, hdr, size) != 0 || !settings.Audible(action) || waveOutWrite(h, hdr, size) != 0) return false;
             var end = DateTime.UtcNow.AddSeconds((double)s.Length / f.channels / f.rate + 2);
-            while (Current() && (((Header)Marshal.PtrToStructure(hdr, typeof(Header))).flags & 1) == 0 && DateTime.UtcNow < end) Thread.Sleep(15);
+            while (settings.Audible(action) && (((Header)Marshal.PtrToStructure(hdr, typeof(Header))).flags & 1) == 0 && DateTime.UtcNow < end) Thread.Sleep(15);
             return true;
         }
         finally { waveOutReset(h); waveOutUnprepareHeader(h, hdr, size); waveOutClose(h); pin.Free(); Marshal.FreeHGlobal(hdr); }

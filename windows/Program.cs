@@ -133,45 +133,13 @@ sealed class Tray : NativeWindow, IDisposable
             };
             items.Add(item);
         }
-        Toggle(l, "阻止被录屏/会议共享录入", () => c.blockCapture, v => c.blockCapture = v);
-        var output = new ToolStripMenuItem();
-        l.Add(output);
+        Toggle(l, "录屏和会议共享时隐藏宠物（仅画面）", () => c.blockCapture, v => c.blockCapture = v);
         void KeepOpen(ToolStripMenuItem parent)
         {
             parent.DropDown.Closing += (sender, args) => {
                 if (args.CloseReason == ToolStripDropDownCloseReason.ItemClicked) args.Cancel = true;
             };
         }
-        KeepOpen(output);
-        void RefreshOutput()
-        {
-            var selected = Outputs.Resolve(c.privateOutput);
-            output.Text = "私听输出 · " + (selected >= 0 ? Outputs.List().FirstOrDefault(d => d.id == c.privateOutput).name :
-                string.IsNullOrEmpty(c.privateOutput) ? "请选择耳机" : "不可用，已暂停私听");
-            foreach (ToolStripMenuItem item in output.DropDownItems)
-                item.Checked = item.Enabled && (string)item.Tag == c.privateOutput;
-        }
-        void Devices()
-        {
-            output.DropDownItems.Clear();
-            int main = Outputs.Default;
-            foreach (var d in Outputs.List())
-            {
-                var item = new StickyItem(d.name.Replace("&", "&&") + (d.index == main ? "（默认）" : ""))
-                    { Enabled = main >= 0 && d.index != main, Tag = d.id };
-                item.Click += (sender, args) => {
-                    c.privateOutput = d.id;
-                    model.Save();
-                    RefreshOutput();
-                    if (c.blockCapture) model.Sound(Act.leftPaw);
-                };
-                output.DropDownItems.Add(item);
-            }
-            output.DropDownItems.Add(new ToolStripMenuItem("请勿共享此设备，建议使用耳机") { Enabled = false });
-            RefreshOutput();
-        }
-        Devices();
-        output.DropDownOpening += (sender, args) => Devices();
         Toggle(l, Lang.L("menu.sounds"), () => c.sounds, v => c.sounds = v);
         var effects = new ToolStripMenuItem("动作音效");
         KeepOpen(effects);
