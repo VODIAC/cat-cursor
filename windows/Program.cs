@@ -135,6 +135,13 @@ sealed class Tray : NativeWindow, IDisposable
         }
         Toggle(l, "录屏和会议共享时隐藏宠物（仅画面）", () => c.blockCapture, v => c.blockCapture = v);
         Toggle(l, "静默开启", () => c.silentStartup, v => c.silentStartup = v);
+        Toggle(l, "开机自启", () => model.AtLogin, v => {
+            try { model.AtLogin = v; }
+            catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                MessageBox.Show(Lang.L("cursor.loginRefused", "reason", e.Message), "Cat Cursor");
+            }
+        });
         void KeepOpen(ToolStripMenuItem parent)
         {
             parent.DropDown.Closing += (sender, args) => {
