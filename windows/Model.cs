@@ -26,10 +26,11 @@ sealed class Settings
     public volatile bool blockCapture = true;
     public bool silentStartup;
     public volatile bool taps = true, scroll = true, voices = true, gentleShake = true, hardShake = true;
+    public volatile int soundVolumePercent = 100;
 
     public bool Audible(Act action)
     {
-        if (!sounds) return false;
+        if (!sounds || soundVolumePercent == 0) return false;
         switch (action)
         {
             case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: return taps;
@@ -62,6 +63,7 @@ sealed class Model
         var js = new JavaScriptSerializer(); string s = Path.Combine(Store.Folder, "settings.json"), l = Path.Combine(Store.Folder, "styles.json");
         try { if (File.Exists(s)) set = js.Deserialize<Settings>(File.ReadAllText(s)) ?? set; } catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException) { }
         set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume));
+        set.soundVolumePercent = Math.Max(0, Math.Min(100, set.soundVolumePercent));
         Lang.Use(set.language); Red = set.look != "parts";
         try { if (File.Exists(l)) custom.AddRange(js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(l)).Select(Style.FromJson)); }
         catch (Exception e) when (!(e is OutOfMemoryException)) { custom.Clear(); try { File.Copy(l, Path.Combine(Store.Folder, "styles-unreadable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".json")); } catch (IOException) { } }
@@ -95,7 +97,10 @@ sealed class Model
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
-    public void Sound(Act a) { if (set.Audible(a)) Sounds.Play(a, now.animal, set.soundVolume, set); }
+    public void Sound(Act a)
+    {
+        if (set.Audible(a)) Sounds.Play(a, now.animal, set.soundVolume * (set.soundVolumePercent / 100.0), set);
+    }
 
     public void SaveSoon() { if (saving == null) saving = new Timer(_ => Save()); saving.Change(400, Timeout.Infinite); }
     public void Save()

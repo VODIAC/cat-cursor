@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -116,7 +117,7 @@ sealed class Tray : NativeWindow, IDisposable
     void Fill(ToolStripItemCollection l)
     {
         void Add(string t, Action a, bool on = false, string keys = null, bool ok = true) => l.Add(new ToolStripMenuItem(t, null, (s, e) => a()) { Checked = on, ShortcutKeyDisplayString = keys, Enabled = ok });
-        l.Clear();
+        foreach (var item in l.Cast<ToolStripItem>().ToArray()) item.Dispose();
         Add(Lang.L(model.set.enabled ? "menu.off" : "menu.on"), () => model.Toggle(!model.set.enabled), false, "Ctrl+Alt+Shift+C"); l.Add(new ToolStripSeparator());
         var styles = new ToolStripMenuItem(Lang.L("menu.style")); ((ToolStripDropDownMenu)styles.DropDown).ImageScalingSize = new Size(28, 28);
         foreach (var s in model.All) { string id = s.id; styles.DropDownItems.Add(new ToolStripMenuItem(s.Title.Replace("&", "&&"), Studio.ThumbPicture(s, 56), (o, e) => model.Select(id)) { Checked = id == model.Current.id }); }
@@ -133,15 +134,6 @@ sealed class Tray : NativeWindow, IDisposable
             };
             items.Add(item);
         }
-        Toggle(l, "录屏和会议共享时隐藏宠物（仅画面）", () => c.blockCapture, v => c.blockCapture = v);
-        Toggle(l, "静默开启", () => c.silentStartup, v => c.silentStartup = v);
-        Toggle(l, "开机自启", () => model.AtLogin, v => {
-            try { model.AtLogin = v; }
-            catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException)
-            {
-                MessageBox.Show(Lang.L("cursor.loginRefused", "reason", e.Message), "Cat Cursor");
-            }
-        });
         void KeepOpen(ToolStripMenuItem parent)
         {
             parent.DropDown.Closing += (sender, args) => {
@@ -153,11 +145,45 @@ sealed class Tray : NativeWindow, IDisposable
         KeepOpen(effects);
         l.Add(effects);
         var list = effects.DropDownItems;
+        const string volumeLabel = "音量（0–100%）";
+        list.Add(new ToolStripLabel(volumeLabel));
+        var volume = new ToolStripTextBox { AccessibleName = volumeLabel, Text = c.soundVolumePercent.ToString(CultureInfo.InvariantCulture) };
+        void SaveVolume()
+        {
+            if (int.TryParse(volume.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int percent) &&
+                percent <= 100 && percent != c.soundVolumePercent)
+            {
+                c.soundVolumePercent = percent;
+                model.Save();
+            }
+            volume.Text = c.soundVolumePercent.ToString(CultureInfo.InvariantCulture);
+        }
+        volume.KeyDown += (sender, args) => {
+            if (args.KeyCode == Keys.Enter)
+            {
+                args.SuppressKeyPress = true;
+                SaveVolume();
+                volume.SelectAll();
+            }
+        };
+        volume.Leave += (sender, args) => SaveVolume();
+        effects.DropDown.Closed += (sender, args) => SaveVolume();
+        list.Add(volume);
+        list.Add(new ToolStripSeparator());
         Toggle(list, "点击 · 爪子敲击", () => c.taps, v => c.taps = v);
         Toggle(list, "滚轮 · 呼噜声", () => c.scroll, v => c.scroll = v);
         Toggle(list, "增减音量 · 喵喵声", () => c.voices, v => c.voices = v);
         Toggle(list, "轻摇 · 呼噜声", () => c.gentleShake, v => c.gentleShake = v);
         Toggle(list, "猛摇 · 跌倒声", () => c.hardShake, v => c.hardShake = v);
+        Toggle(l, "开机自启", () => model.AtLogin, v => {
+            try { model.AtLogin = v; }
+            catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                MessageBox.Show(Lang.L("cursor.loginRefused", "reason", e.Message), "Cat Cursor");
+            }
+        });
+        Toggle(l, "静默开启", () => c.silentStartup, v => c.silentStartup = v);
+        Toggle(l, "录屏和会议共享时隐藏宠物（仅画面）", () => c.blockCapture, v => c.blockCapture = v);
         l.Add(new ToolStripSeparator());
         Add(Lang.L("menu.customize"), OpenStudio); Add(Lang.L("menu.quit"), app.Shutdown);
     }
